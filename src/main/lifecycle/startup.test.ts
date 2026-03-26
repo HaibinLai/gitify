@@ -1,5 +1,6 @@
 import type { Menubar } from 'menubar';
 
+import { APPLICATION } from '../../shared/constants';
 import { EVENTS } from '../../shared/events';
 
 import { handleProtocolURL, initializeAppLifecycle } from './startup';
@@ -7,12 +8,16 @@ import { handleProtocolURL, initializeAppLifecycle } from './startup';
 const requestSingleInstanceLockMock = vi.fn(() => true);
 const appOnMock = vi.fn();
 const appQuitMock = vi.fn();
+const globalShortcutRegisterMock = vi.fn();
 
 vi.mock('electron', () => ({
   app: {
     requestSingleInstanceLock: () => requestSingleInstanceLockMock(),
     on: (...a: unknown[]) => appOnMock(...a),
     quit: () => appQuitMock(),
+  },
+  globalShortcut: {
+    register: (...a: unknown[]) => globalShortcutRegisterMock(...a),
   },
 }));
 
@@ -28,10 +33,19 @@ vi.mock('../../shared/logger', () => ({
   logWarn: (...a: unknown[]) => logWarnMock(...a),
 }));
 
+const isWaylandMock = vi.fn();
+vi.mock('../../shared/platform', () => ({
+  isWayland: () => isWaylandMock(),
+}));
+
 function createMb() {
   return {
     on: vi.fn(),
     showWindow: vi.fn(),
+    hideWindow: vi.fn(),
+    window: {
+      isVisible: vi.fn().mockReturnValue(false),
+    },
     app: { setAppUserModelId: vi.fn(), quit: vi.fn() },
     tray: {
       setToolTip: vi.fn(),
@@ -43,6 +57,10 @@ function createMb() {
 }
 
 describe('main/lifecycle/startup.ts', () => {
+  beforeEach(() => {
+    isWaylandMock.mockReturnValue(false);
+  });
+
   describe('initializeAppLifecycle', () => {
     it('registers menubar ready handler', () => {
       const mb = createMb();
@@ -62,6 +80,76 @@ describe('main/lifecycle/startup.ts', () => {
 
       expect(appQuitMock).toHaveBeenCalled();
       expect(logWarnMock).toHaveBeenCalled();
+    });
+
+    describe('Wayland workaround', () => {
+      it('registers global keyboard shortcut on Wayland', () => {
+        isWaylandMock.mockReturnValue(true);
+        const mb = createMb();
+        const contextMenu = {} as Electron.Menu;
+
+        initializeAppLifecycle(mb as unknown as Menubar, contextMenu, 'gitify');
+
+        // Trigger the 'ready' callback
+        const readyCallback = mb.on.mock.calls.find(
+          (call: [string]) => call[0] === 'ready',
+        )?.[1];
+        expect(readyCallback).toBeDefined();
+        readyCallback();
+
+        expect(globalShortcutRegisterMock).toHaveBeenCalledWith(
+          APPLICATION.DEFAULT_KEYBOARD_SHORTCUT,
+          expect.any(Function),
+        );
+        expect(logInfoMock).toHaveBeenCalledWith(
+          'main:startup',
+          expect.stringContaining('Wayland'),
+        );
+      });
+
+      it('does not register global keyboard shortcut on non-Wayland', () => {
+        isWaylandMock.mockReturnValue(false);
+        const mb = createMb();
+        const contextMenu = {} as Electron.Menu;
+
+        initializeAppLifecycle(mb as unknown as Menubar, contextMenu, 'gitify');
+
+        // Trigger the 'ready' callback
+        const readyCallback = mb.on.mock.calls.find(
+          (call: [string]) => call[0] === 'ready',
+        )?.[1];
+        expect(readyCallback).toBeDefined();
+        readyCallback();
+
+        expect(globalShortcutRegisterMock).not.toHaveBeenCalled();
+      });
+
+      it('shortcut callback toggles window visibility', () => {
+        isWaylandMock.mockReturnValue(true);
+        const mb = createMb();
+        const contextMenu = {} as Electron.Menu;
+
+        initializeAppLifecycle(mb as unknown as Menubar, contextMenu, 'gitify');
+
+        // Trigger the 'ready' callback
+        const readyCallback = mb.on.mock.calls.find(
+          (call: [string]) => call[0] === 'ready',
+        )?.[1];
+        readyCallback();
+
+        // Get the shortcut callback
+        const shortcutCallback = globalShortcutRegisterMock.mock.calls[0][1];
+
+        // Window is not visible -> should show
+        mb.window.isVisible.mockReturnValue(false);
+        shortcutCallback();
+        expect(mb.showWindow).toHaveBeenCalled();
+
+        // Window is visible -> should hide
+        mb.window.isVisible.mockReturnValue(true);
+        shortcutCallback();
+        expect(mb.hideWindow).toHaveBeenCalled();
+      });
     });
   });
 

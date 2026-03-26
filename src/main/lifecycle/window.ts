@@ -34,11 +34,18 @@ export function configureWindowEvents(mb: Menubar): void {
 
   /**
    * When DevTools is closed, restore the window to its original size and position it centered on the tray icon.
+   * On Wayland, tray bounds are unavailable (all zeros), so center the window on screen instead.
    */
   mb.window.webContents.on('devtools-closed', () => {
     const trayBounds = mb.tray.getBounds();
     mb.window.setSize(WindowConfig.width, WindowConfig.height);
-    mb.positioner.move('trayCenter', trayBounds);
+
+    if (trayBounds.width === 0 && trayBounds.height === 0) {
+      mb.window.center();
+    } else {
+      mb.positioner.move('trayCenter', trayBounds);
+    }
+
     mb.window.resizable = false;
   });
 }

@@ -1,9 +1,10 @@
-import { app } from 'electron';
+import { app, globalShortcut } from 'electron';
 import type { Menubar } from 'menubar';
 
 import { APPLICATION } from '../../shared/constants';
 import { EVENTS } from '../../shared/events';
 import { logInfo, logWarn } from '../../shared/logger';
+import { isWayland } from '../../shared/platform';
 
 import { sendRendererEvent } from '../events';
 
@@ -30,6 +31,23 @@ export function initializeAppLifecycle(
     mb.tray.on('right-click', (_event, bounds) => {
       mb.tray.popUpContextMenu(contextMenu, { x: bounds.x, y: bounds.y });
     });
+
+    // Wayland: tray click events do not fire, so auto-register
+    // the global keyboard shortcut as a workaround to toggle the window.
+    if (isWayland()) {
+      logInfo(
+        'main:startup',
+        'Wayland detected - auto-registering keyboard shortcut as tray click workaround',
+      );
+
+      globalShortcut.register(APPLICATION.DEFAULT_KEYBOARD_SHORTCUT, () => {
+        if (mb.window?.isVisible()) {
+          mb.hideWindow();
+        } else {
+          mb.showWindow();
+        }
+      });
+    }
   });
 
   preventSecondInstance(mb, protocol);

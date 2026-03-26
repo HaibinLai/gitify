@@ -24,3 +24,15 @@ export function isMacOS(): boolean {
 export function isWindows(): boolean {
   return process.platform === 'win32';
 }
+
+/**
+ * Returns `true` if the current session is running under the Wayland display protocol.
+ *
+ * Wayland sessions are identified by the `XDG_SESSION_TYPE` environment variable
+ * being set to `'wayland'` on a Linux system.
+ *
+ * @returns `true` on Wayland, `false` otherwise.
+ */
+export function isWayland(): boolean {
+  return isLinux() && process.env.XDG_SESSION_TYPE === 'wayland';
+}
