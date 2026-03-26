@@ -4,6 +4,10 @@ vi.mock('./utils', () => ({
   isDevMode: vi.fn().mockReturnValue(false),
 }));
 
+vi.mock('../shared/platform', () => ({
+  isMacOS: vi.fn().mockReturnValue(false),
+}));
+
 vi.mock('electron', () => ({
   app: {
     isPackaged: true,

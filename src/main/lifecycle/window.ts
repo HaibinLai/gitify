@@ -39,6 +39,6 @@ export function configureWindowEvents(mb: Menubar): void {
     const trayBounds = mb.tray.getBounds();
     mb.window.setSize(WindowConfig.width, WindowConfig.height);
     mb.positioner.move('trayCenter', trayBounds);
-    mb.window.resizable = false;
+    mb.window.resizable = Boolean(WindowConfig.resizable);
   });
 }

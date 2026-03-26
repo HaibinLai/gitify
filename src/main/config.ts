@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import type { BrowserWindowConstructorOptions } from 'electron';
 
 import { APPLICATION } from '../shared/constants';
+import { isMacOS } from '../shared/platform';
 
 import { isDevMode } from './utils';
 
@@ -44,7 +45,7 @@ export const WindowConfig: BrowserWindowConstructorOptions = {
   height: 400,
   minWidth: 500,
   minHeight: 400,
-  resizable: false,
+  resizable: isMacOS(),
   /** Hide the app from the Windows taskbar */
   skipTaskbar: true,
   webPreferences: {
